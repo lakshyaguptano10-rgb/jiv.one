@@ -3,15 +3,27 @@ import * as THREE from 'three';
 
 type MapGlobeProps = {
   earthProgress?: number;
+  flightProgress?: number;
+  motionActive?: boolean;
 };
 
-export default function MapGlobe({ earthProgress = 0 }: MapGlobeProps) {
+export default function MapGlobe({ earthProgress = 0, flightProgress = 0, motionActive = false }: MapGlobeProps) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const earthProgressRef = useRef(earthProgress);
+  const flightProgressRef = useRef(flightProgress);
+  const motionActiveRef = useRef(motionActive);
 
   useEffect(() => {
     earthProgressRef.current = earthProgress;
   }, [earthProgress]);
+
+  useEffect(() => {
+    flightProgressRef.current = flightProgress;
+  }, [flightProgress]);
+
+  useEffect(() => {
+    motionActiveRef.current = motionActive;
+  }, [motionActive]);
 
   useEffect(() => {
     if (!mapContainer.current) return;
@@ -65,8 +77,8 @@ export default function MapGlobe({ earthProgress = 0 }: MapGlobeProps) {
     const globe = new THREE.Mesh(geometry, material);
     scene.add(globe);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.05);
-    const sunLight = new THREE.DirectionalLight(0xffe7b3, 5.2);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.02);
+    const sunLight = new THREE.DirectionalLight(0xffe7b3, 1.5);
     sunLight.position.set(20, 10, 20);
     sunLight.target.position.set(0, 0, 0);
     scene.add(ambientLight, sunLight, sunLight.target);
@@ -82,7 +94,7 @@ export default function MapGlobe({ earthProgress = 0 }: MapGlobeProps) {
       const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       pointer.x = x;
       pointer.y = y;
-      targetLightPosition.set(x * 8, y * 5.5, 12);
+      targetLightPosition.set(x * 4, y * 2.75, 12);
     };
 
     const resize = () => {
@@ -95,12 +107,17 @@ export default function MapGlobe({ earthProgress = 0 }: MapGlobeProps) {
     };
 
     let frameId = 0;
+    let motion = 0;
     const animate = () => {
       const approach = earthProgressRef.current;
-      globe.rotation.y += 0.0011;
-      globe.position.y = THREE.MathUtils.lerp(0, -5.8, approach);
-      camera.position.z = THREE.MathUtils.lerp(15, 8.6, approach);
-      camera.position.y = THREE.MathUtils.lerp(0, 0.8, approach);
+      const flight = flightProgressRef.current;
+      motion = THREE.MathUtils.lerp(motion, motionActiveRef.current ? 1 : 0, 0.045);
+      globe.rotation.y += 0.0011 * motion;
+      globe.rotation.x += flight * 0.065 * motion;
+      globe.position.y = THREE.MathUtils.lerp(globe.position.y, THREE.MathUtils.lerp(0, -7, approach), 0.045);
+      const approachDistance = THREE.MathUtils.lerp(15, 6.8, approach);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, THREE.MathUtils.lerp(approachDistance, 2.8, flight), 0.045);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, THREE.MathUtils.lerp(0, 0.8, approach), 0.045);
       camera.lookAt(0, THREE.MathUtils.lerp(0, -1.8, approach), 0);
       stars.rotation.y -= 0.00012;
       stars.rotation.x += 0.000025;
