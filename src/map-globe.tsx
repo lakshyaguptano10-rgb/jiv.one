@@ -1,8 +1,17 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-export default function MapGlobe() {
+type MapGlobeProps = {
+  earthProgress?: number;
+};
+
+export default function MapGlobe({ earthProgress = 0 }: MapGlobeProps) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
+  const earthProgressRef = useRef(earthProgress);
+
+  useEffect(() => {
+    earthProgressRef.current = earthProgress;
+  }, [earthProgress]);
 
   useEffect(() => {
     if (!mapContainer.current) return;
@@ -87,7 +96,12 @@ export default function MapGlobe() {
 
     let frameId = 0;
     const animate = () => {
+      const approach = earthProgressRef.current;
       globe.rotation.y += 0.0011;
+      globe.position.y = THREE.MathUtils.lerp(0, -5.8, approach);
+      camera.position.z = THREE.MathUtils.lerp(15, 8.6, approach);
+      camera.position.y = THREE.MathUtils.lerp(0, 0.8, approach);
+      camera.lookAt(0, THREE.MathUtils.lerp(0, -1.8, approach), 0);
       stars.rotation.y -= 0.00012;
       stars.rotation.x += 0.000025;
       currentLightPosition.lerp(targetLightPosition, 0.08);

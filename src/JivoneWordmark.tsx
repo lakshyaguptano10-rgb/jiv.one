@@ -1,3 +1,5 @@
+import jivoneLogo from './assets/jivone_logo.svg';
+
 type JivoneWordmarkProps = {
   mouse?: { x: number; y: number };
 };
@@ -9,7 +11,7 @@ export default function JivoneWordmark({ mouse = { x: 0, y: 0 } }: JivoneWordmar
   return (
     <div className="relative z-10 flex items-center justify-center gap-3 select-none">
       <img
-        src="/src/assets/jivone_logo.svg"
+        src={jivoneLogo}
         alt=""
         className="w-[clamp(2.2rem,4.4vw,3.2rem)] h-auto shrink-0 opacity-100"
         style={{
@@ -21,7 +23,7 @@ export default function JivoneWordmark({ mouse = { x: 0, y: 0 } }: JivoneWordmar
         style={{
           fontFamily: 'Verdana, Geneva, Tahoma, sans-serif',
           fontSize: 'clamp(2.4rem, 7.2vw, 4.2rem)',
-          fontWeight: 500,
+          fontWeight: 400,
           letterSpacing: '0.24em',
           textTransform: 'uppercase',
           backgroundImage: 'linear-gradient(135deg, #ffffff 0%, #f1f4f8 25%, #d7dde6 50%, #f9fbff 70%, #b8c2cd 100%)',

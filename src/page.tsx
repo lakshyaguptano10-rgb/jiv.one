@@ -1,52 +1,95 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import JivoneWordmark from './JivoneWordmark';
 import MapGlobe from './map-globe';
 
 type MouseState = { x: number; y: number };
 
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
+
 export default function LandingPage() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [mouse, setMouse] = useState<MouseState>({ x: 0, y: 0 });
+  const [scrollUnlocked, setScrollUnlocked] = useState(false);
+  const [mouseMoves, setMouseMoves] = useState(0);
+  const touchY = useRef<number | null>(null);
 
   useEffect(() => {
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    if (isTouchDevice) setScrollUnlocked(true);
+
     const handleMove = (event: MouseEvent) => {
-      const x = (event.clientX / window.innerWidth - 0.5) * 0.14;
-      const y = (event.clientY / window.innerHeight - 0.5) * 0.1;
-      setMouse({ x, y });
+      setMouse({
+        x: (event.clientX / window.innerWidth - 0.5) * 0.14,
+        y: (event.clientY / window.innerHeight - 0.5) * 0.1,
+      });
+
+      if (!isTouchDevice) {
+        setMouseMoves((count) => {
+          const nextCount = Math.min(count + 1, 3);
+          if (nextCount === 3) setScrollUnlocked(true);
+          return nextCount;
+        });
+      }
     };
 
-    const handleScroll = () => {
-      const progress = window.scrollY / (document.body.scrollHeight - window.innerHeight);
-      setScrollProgress(Math.max(0, Math.min(1, progress || 0)));
+    const advanceScene = (delta: number) => {
+      setScrollProgress((progress) => {
+        const nextProgress = progress + delta;
+        return ((nextProgress % 1) + 1) % 1;
+      });
+    };
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (scrollUnlocked) advanceScene(event.deltaY / 1800);
+    };
+
+    const handleTouchStart = (event: TouchEvent) => {
+      touchY.current = event.touches[0]?.clientY ?? null;
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      event.preventDefault();
+      const nextY = event.touches[0]?.clientY;
+      if (!scrollUnlocked || nextY === undefined || touchY.current === null) return;
+      advanceScene((touchY.current - nextY) / 1200);
+      touchY.current = nextY;
     };
 
     window.addEventListener('mousemove', handleMove);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+
     return () => {
       window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, [scrollUnlocked]);
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = '';
     };
   }, []);
 
-  const quoteOneAlpha = scrollProgress < 0.3
-    ? Math.min(1, (scrollProgress - 0.08) / 0.22) * 0.95
-    : scrollProgress < 0.6
-      ? 1 - (scrollProgress - 0.3) / 0.3
-      : 0;
-  const quoteOneY = scrollProgress < 0.6 ? 80 - scrollProgress * 120 : 190;
-  const quoteTwoAlpha = scrollProgress > 0.35 && scrollProgress < 0.75
-    ? Math.min(1, (scrollProgress - 0.35) / 0.2)
-    : scrollProgress >= 0.75
-      ? Math.max(0, 1 - (scrollProgress - 0.75) / 0.2)
-      : 0;
-  const quoteTwoX = scrollProgress < 0.6 ? -24 : -8;
-  const ctaAlpha = scrollProgress > 0.92 ? Math.min(1, (scrollProgress - 0.92) / 0.08) : 0;
-  const titleAlpha = scrollProgress < 0.12 || scrollProgress > 0.92 ? 1 - Math.min(0.7, Math.max(0, Math.abs(scrollProgress - 0.5) * 0.8)) : 0;
+  const logoProgress = clamp(scrollProgress / 0.48);
+  const returnProgress = clamp((scrollProgress - 0.84) / 0.16);
+  const earthProgress = clamp(scrollProgress / 0.5) * (1 - returnProgress);
+  const fullerProgress = clamp((scrollProgress - 0.5) / 0.14) * (1 - clamp((scrollProgress - 0.8) / 0.12));
+  const vinciProgress = clamp((scrollProgress - 0.65) / 0.14) * (1 - clamp((scrollProgress - 0.82) / 0.1));
+  const logoScale = 1 + logoProgress * 10;
+  const logoOpacity = Math.max(1 - clamp((logoProgress - 0.55) / 0.45), returnProgress);
+  const returnedLogoScale = logoScale + (1 - logoScale) * returnProgress;
+  const fullerY = 145 - fullerProgress * 125;
+  const vinciY = 160 - vinciProgress * 130;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-black text-white">
-      <div className="absolute inset-0 z-0">
+    <div className="relative h-[100svh] overflow-hidden bg-black text-white">
+      <div className="fixed inset-0 z-0">
         <div className="relative h-screen w-full overflow-hidden">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.22),transparent_30%),radial-gradient(circle_at_80%_15%,rgba(255,214,150,0.14),transparent_28%),radial-gradient(circle_at_50%_80%,rgba(255,255,255,0.08),transparent_40%)]" />
@@ -54,14 +97,21 @@ export default function LandingPage() {
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(2,5,13,0.35)_70%,rgba(1,3,8,0.72)_100%)]" />
           </div>
           <div className="absolute inset-0 opacity-90" style={{ transform: `translate(${mouse.x * 12}px, ${mouse.y * 8}px)` }}>
-            <MapGlobe />
+            <MapGlobe earthProgress={earthProgress} />
           </div>
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.04),transparent_55%)]" />
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-        <div className="relative w-full max-w-[40rem] px-4 sm:px-6 md:px-8" style={{ transform: `translate(${mouse.x * 10}px, ${mouse.y * 6}px)` }}>
+      <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
+        <div
+          className="relative w-full max-w-[40rem] px-4 sm:px-6 md:px-8"
+          style={{
+            opacity: logoOpacity,
+            transform: `translate(${mouse.x * 10}px, ${mouse.y * 6}px) scale(${returnedLogoScale})`,
+            transition: 'opacity 120ms linear',
+          }}
+        >
           <div
             className="pointer-events-none absolute inset-0 rounded-full blur-3xl"
             style={{
@@ -75,46 +125,37 @@ export default function LandingPage() {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 z-20">
-        <div className="pointer-events-none absolute inset-0 z-20 flex h-full w-full flex-col justify-between overflow-hidden bg-transparent px-4 py-6 sm:px-6 md:px-10 lg:px-16">
+      <div className="pointer-events-none fixed inset-0 z-20">
+        <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden bg-transparent px-4 py-6 sm:px-6 md:px-10 lg:px-16">
           <div className="relative flex-1">
             <div
-              className="pointer-events-none absolute right-3 top-[18%] max-w-[20rem] text-left transition-all duration-500 sm:right-8 sm:max-w-[24rem] md:right-12 md:max-w-[28rem] lg:right-16 lg:max-w-[32rem]"
-              style={{ opacity: quoteOneAlpha, transform: `translateY(${quoteOneY}px)` }}
+              className="absolute right-3 top-[25%] max-w-[20rem] text-left sm:right-8 sm:max-w-[24rem] md:right-12 md:max-w-[28rem] lg:right-16 lg:max-w-[32rem]"
+              style={{ opacity: fullerProgress * 0.95, transform: `translateY(${fullerY}px)` }}
             >
-              <p className="text-[0.72rem] uppercase tracking-[0.42em] text-white/45">01 / manifesto</p>
-              <p className="mt-3 text-[0.85rem] leading-7 text-white/80 sm:text-[0.95rem]">
-                “God, to me, it seems, is a verb, not a noun, proper or improper; is the articulation—not the art, objective or subjective...”
+              <p className="text-[0.85rem] leading-7 text-white/80 sm:text-[0.95rem]">
+                “God, to me, it seems, is a verb, not a noun, proper or improper; is the articulation—not the art, objective or subjective..."
               </p>
               <p className="mt-3 text-[0.72rem] uppercase tracking-[0.32em] text-white/55">Buckminster Fuller</p>
             </div>
 
             <div
-              className="pointer-events-none absolute left-3 top-[24%] max-w-[20rem] text-left transition-all duration-500 sm:left-8 sm:max-w-[24rem] md:left-12 md:max-w-[28rem] lg:left-16 lg:max-w-[32rem]"
-              style={{ opacity: quoteTwoAlpha, transform: `translateX(${quoteTwoX}px)` }}
+              className="absolute left-3 top-[32%] max-w-[20rem] text-left sm:left-8 sm:max-w-[24rem] md:left-12 md:max-w-[28rem] lg:left-16 lg:max-w-[32rem]"
+              style={{ opacity: vinciProgress * 0.95, transform: `translateY(${vinciY}px)` }}
             >
-              <p className="text-[0.72rem] uppercase tracking-[0.42em] text-white/45">02 / anatomy</p>
-              <p className="mt-3 text-[0.85rem] leading-7 text-white/80 sm:text-[0.95rem]">
-                “Human subtlety will never devise an invention more beautiful, more simple or more direct than does nature because in her inventions nothing is lacking, and nothing is superfluous.”
+              <p className="text-[0.85rem] leading-7 text-white/80 sm:text-[0.95rem]">
+                “Human subtlety will never devise an invention more beautiful, more simple or more direct than does nature because in her inventions nothing is lacking, and nothing is superfluous."
               </p>
               <p className="mt-3 text-[0.72rem] uppercase tracking-[0.32em] text-white/55">Leonardo da Vinci</p>
             </div>
           </div>
 
-          <div className="pointer-events-none flex w-full justify-center pb-4 sm:pb-8">
-            <a
-              href="https://www.linkedin.com"
-              target="_blank"
-              rel="noreferrer"
-              className="pointer-events-auto text-[0.78rem] uppercase tracking-[0.35em] text-white/70 transition hover:text-white"
-              style={{ opacity: ctaAlpha }}
-            >
-              LinkedIn
-            </a>
-          </div>
+          {!scrollUnlocked && (
+            <p className="absolute bottom-8 left-1/2 -translate-x-1/2 text-center text-[0.62rem] uppercase tracking-[0.32em] text-white/45">
+              Move to awaken · {mouseMoves}/3
+            </p>
+          )}
         </div>
       </div>
     </div>
   );
 }
-
