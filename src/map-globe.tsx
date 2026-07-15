@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import 'maplibre-gl/dist/maplibre-gl.css';
 
 export default function MapGlobe() {
   const mapContainer = useRef<HTMLDivElement | null>(null);
