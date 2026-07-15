@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import JivoneWordmark from './JivoneWordmark';
 import MapGlobe from './map-globe';
 
 type MouseState = { x: number; y: number };
@@ -59,6 +60,21 @@ export default function LandingPage() {
         </div>
       </div>
 
+      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+        <div className="relative w-full max-w-[40rem] px-4 sm:px-6 md:px-8" style={{ transform: `translate(${mouse.x * 10}px, ${mouse.y * 6}px)` }}>
+          <div
+            className="pointer-events-none absolute inset-0 rounded-full blur-3xl"
+            style={{
+              background: `radial-gradient(circle at ${50 + mouse.x * 32}% ${50 + mouse.y * 24}%, rgba(255,230,180,0.28), rgba(255,230,180,0.08) 32%, transparent 70%)`,
+              transform: 'scale(1.12)',
+            }}
+          />
+          <div className="relative z-10 flex justify-center">
+            <JivoneWordmark mouse={mouse} />
+          </div>
+        </div>
+      </div>
+
       <div className="pointer-events-none absolute inset-0 z-20">
         <div className="pointer-events-none absolute inset-0 z-20 flex h-full w-full flex-col justify-between overflow-hidden bg-transparent px-4 py-6 sm:px-6 md:px-10 lg:px-16">
           <div className="relative flex-1">
@@ -86,26 +102,15 @@ export default function LandingPage() {
           </div>
 
           <div className="pointer-events-none flex w-full justify-center pb-4 sm:pb-8">
-            <div
-              className="pointer-events-auto flex w-full max-w-[20rem] flex-col items-center gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm sm:max-w-[24rem]"
+            <a
+              href="https://www.linkedin.com"
+              target="_blank"
+              rel="noreferrer"
+              className="pointer-events-auto text-[0.78rem] uppercase tracking-[0.35em] text-white/70 transition hover:text-white"
               style={{ opacity: ctaAlpha }}
             >
-              <div className="flex w-full items-center gap-2 border-b border-white/15 pb-2">
-                <input
-                  aria-label="Email"
-                  className="w-full bg-transparent text-[0.78rem] uppercase tracking-[0.35em] text-white/80 outline-none placeholder:text-white/35"
-                  placeholder="join_the_manifesto"
-                />
-              </div>
-              <a
-                href="https://www.linkedin.com"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[0.78rem] uppercase tracking-[0.35em] text-white/70 transition hover:text-white"
-              >
-                LinkedIn
-              </a>
-            </div>
+              LinkedIn
+            </a>
           </div>
         </div>
       </div>
