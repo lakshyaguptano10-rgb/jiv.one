@@ -5,34 +5,37 @@ type JivoneWordmarkProps = {
 };
 
 export default function JivoneWordmark({ mouse = { x: 0, y: 0 } }: JivoneWordmarkProps) {
-  const shadowX = mouse.x * 10;
-  const shadowY = mouse.y * 8;
+  // Cursor is the light source — shadow falls opposite to it.
+  const shadowX = -mouse.x * 160;
+  const shadowY = -mouse.y * 120;
+  const wordmarkShadow = `drop-shadow(${shadowX}px ${shadowY}px 5px rgba(0,0,0,0.92)) drop-shadow(${shadowX * 0.55}px ${shadowY * 0.55}px 12px rgba(0,0,0,0.5))`;
 
   return (
-    <div className="relative z-10 flex items-center justify-center gap-3 select-none">
+    <div
+      className="relative z-10 flex items-center justify-center gap-3 select-none"
+      style={{ filter: wordmarkShadow }}
+    >
       <img
         src={jivoneLogo}
         alt=""
-        className="w-[clamp(2.2rem,4.4vw,3.2rem)] h-auto shrink-0 opacity-100"
+        className="w-[clamp(4.4rem,8.8vw,6.4rem)] h-auto shrink-0 opacity-100"
         style={{
-          filter: `brightness(1.16) contrast(1.1) drop-shadow(${shadowX * 0.45}px ${shadowY * 0.45}px 4px rgba(0,0,0,0.95))`,
+          filter: 'brightness(1.16) contrast(1.1)',
         }}
       />
       <span
         className="bg-clip-text text-transparent"
         style={{
           fontFamily: 'Verdana, Geneva, Tahoma, sans-serif',
-          fontSize: 'clamp(2.0rem, 6vw, 3.6rem)',
-          fontWeight: 300,
-          letterSpacing: '0.24em',
+          fontSize: 'clamp(3.0rem, 8vw, 5.6rem)',
+          fontWeight: 200,
+          letterSpacing: '0.1em',
           textTransform: 'uppercase',
           backgroundImage: 'linear-gradient(135deg, #ffffff 0%, #f1f4f8 25%, #d7dde6 50%, #f9fbff 70%, #b8c2cd 100%)',
           backgroundSize: '180% 180%',
           WebkitBackgroundClip: 'text',
           backgroundClip: 'text',
           color: 'transparent',
-          textShadow: 'none',
-          filter: `drop-shadow(${shadowX * 0.3}px ${shadowY * 0.2}px 12px rgba(0,0,0,0.9))`,
           transform: 'translateY(-2px)',
         }}
       >
