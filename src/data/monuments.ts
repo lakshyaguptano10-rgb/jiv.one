@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export type MonumentType =
+  | 'headquarters'
   | 'defenceDeterrence'
   | 'logisticsManagement'
   | 'educationSkills'
@@ -12,18 +13,33 @@ export type Monument = {
   name: string;
   lat: number;
   lng: number;
+  subtheme: string;
   description: string;
+  enterCost: number;
   accentColor: number;
 };
 
 export const MONUMENTS: Monument[] = [
   {
+    id: 'headquarters',
+    name: 'Jivone Headquarters',
+    lat: 25.2,
+    lng: 55.27,
+    subtheme: 'Carbon–Silicon Nexus',
+    description:
+      'The living nexus of carbon craft and silicon signal — the town center where every lattice converges.',
+    enterCost: 2000,
+    accentColor: 0xd8dee6,
+  },
+  {
     id: 'defenceDeterrence',
     name: 'Defence & Deterrence',
     lat: 35.2,
     lng: 33.4,
+    subtheme: 'Shield Lattice',
     description:
-      'Defence and deterrence rest on fortified command structures and watch towers — readiness woven into every layer of the landscape, where vigilance shapes the ground itself.',
+      'Balance carbon vigilance with silicon targeting — hold the lattice steady while threats probe the perimeter.',
+    enterCost: 2500,
     accentColor: 0xc96a5a,
   },
   {
@@ -31,8 +47,10 @@ export const MONUMENTS: Monument[] = [
     name: 'Logistics & Management',
     lat: 51.92,
     lng: 4.48,
+    subtheme: 'Flow Exchange',
     description:
-      'Logistics and management move through distribution hubs, loading bays, and coordinated supply lines — a network that keeps every route precise, timed, and accountable.',
+      'Route carbon goods through silicon schedulers — keep the exchange flowing without snapping the chain.',
+    enterCost: 3000,
     accentColor: 0xe8a84b,
   },
   {
@@ -40,17 +58,21 @@ export const MONUMENTS: Monument[] = [
     name: 'Education & Skill Building',
     lat: 1.35,
     lng: 103.82,
+    subtheme: 'Signal School',
     description:
-      'Education and skill building unfold across campus blocks and learning towers — architecture devoted to growing knowledge, craft, and the capability to shape what comes next.',
+      'Teach carbon craft with silicon tutors — sync lessons before the signal drifts out of phase.',
+    enterCost: 3000,
     accentColor: 0x5b9fd4,
   },
   {
     id: 'floraFauna',
-    name: 'Flora & Fauna',
+    name: 'Flora & Fauna Care',
     lat: -3.4,
     lng: -62.0,
+    subtheme: 'Living Circuit',
     description:
-      'Flora and fauna thrive inside biodome conservatories and canopy structures — sheltered ecosystems where life is cultivated, protected, and allowed to flourish.',
+      'Grow carbon life inside silicon conservatories — feed the circuit without overdriving the canopy.',
+    enterCost: 2500,
     accentColor: 0x5cb85c,
   },
   {
@@ -58,8 +80,10 @@ export const MONUMENTS: Monument[] = [
     name: 'Healthcare & Wellness',
     lat: 47.37,
     lng: 8.54,
+    subtheme: 'Care Protocol',
     description:
-      'Healthcare and wellness gather in clinical wings and care pavilions — spaces shaped around healing, recovery, and the quiet work of restoring wellbeing.',
+      'Heal carbon bodies with silicon diagnostics — complete the protocol before vitals fall out of balance.',
+    enterCost: 2000,
     accentColor: 0x6ecfc9,
   },
 ];

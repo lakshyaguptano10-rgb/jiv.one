@@ -1,8 +1,13 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { Monument } from './data/monuments';
-import { latLngToSurfacePosition, monumentTargetRotation } from './data/monuments';
-import { collectEmissiveMaterials, createMonumentMesh } from './monuments/createMonumentMesh';
+import { latLngToSurfacePosition } from './data/monuments';
+import {
+  collectAnimParts,
+  collectEmissiveMaterials,
+  createMonumentMesh,
+  type AnimPart,
+} from './monuments/createMonumentMesh';
 
 type MapGlobeProps = {
   earthProgress?: number;
@@ -17,6 +22,7 @@ type MapGlobeProps = {
 type MonumentEntry = {
   group: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
+  animParts: AnimPart[];
 };
 
 const SWIPE_THRESHOLD = 40;
@@ -147,6 +153,7 @@ export default function MapGlobe({
       monumentEntries.push({
         group: mesh,
         materials: collectEmissiveMaterials(mesh),
+        animParts: collectAnimParts(mesh),
       });
     }
 
@@ -161,7 +168,63 @@ export default function MapGlobe({
     let dragStartPointer = { x: 0, y: 0 };
     let carouselDragDelta = 0;
     let time = 0;
-    const viewDirection = new THREE.Vector3();
+    const lookAtTarget = new THREE.Vector3(0, 0, 0);
+    const monumentWorldPos = new THREE.Vector3();
+    const defaultLookAt = new THREE.Vector3(0, 0, 0);
+    const cameraTargetPos = new THREE.Vector3();
+    const frontDir = new THREE.Vector3();
+    const upDir = new THREE.Vector3();
+    const lookFocus = new THREE.Vector3();
+    const cameraUpTarget = new THREE.Vector3(0, 1, 0);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const orbitFrom = new THREE.Vector3();
+    const orbitTo = new THREE.Vector3();
+    const orbitDir = new THREE.Vector3();
+    const LOOK_HEIGHT = 0.12;
+    const GLOBE_RADIUS = 5;
+    const MIN_CAMERA_CLEARANCE = 1.15;
+    // Stand in front of the facade; slight elevation for a readable front view.
+    const FRONT_STANDOFF = 1.15;
+    const FRONT_ELEVATION = 0.42;
+    const ORBIT_LERP = 0.065;
+
+    const flyByAboveGlobe = (target: THREE.Vector3, t: number) => {
+      orbitFrom.subVectors(camera.position, globe.position);
+      orbitTo.subVectors(target, globe.position);
+      const fromLen = orbitFrom.length();
+      const toLen = orbitTo.length();
+      const minOrbit = GLOBE_RADIUS + MIN_CAMERA_CLEARANCE;
+
+      if (fromLen < 1e-4 || toLen < 1e-4) {
+        camera.position.lerp(target, t);
+        orbitFrom.subVectors(camera.position, globe.position);
+        const len = orbitFrom.length();
+        if (len > 1e-6 && len < minOrbit) {
+          camera.position.copy(globe.position).addScaledVector(orbitFrom, minOrbit / len);
+        }
+        return;
+      }
+
+      orbitFrom.multiplyScalar(1 / fromLen);
+      orbitTo.multiplyScalar(1 / toLen);
+      const angle = Math.acos(THREE.MathUtils.clamp(orbitFrom.dot(orbitTo), -1, 1));
+
+      if (angle < 1e-4) {
+        orbitDir.copy(orbitTo);
+      } else {
+        const sinAngle = Math.sin(angle);
+        const a = Math.sin((1 - t) * angle) / sinAngle;
+        const b = Math.sin(t * angle) / sinAngle;
+        orbitDir.copy(orbitFrom).multiplyScalar(a).addScaledVector(orbitTo, b).normalize();
+      }
+
+      // Steady radius between matching front-view poses — no pull-out / dive-in.
+      const nextRadius = Math.max(
+        minOrbit,
+        THREE.MathUtils.lerp(Math.max(fromLen, minOrbit), Math.max(toLen, minOrbit), t),
+      );
+      camera.position.copy(globe.position).addScaledVector(orbitDir, nextRadius);
+    };
 
     const isCarouselMode = () =>
       interactiveRef.current && monumentsRef.current.length > 0;
@@ -300,14 +363,9 @@ export default function MapGlobe({
       }
 
       if (carouselMode) {
-        const activeMonument = monumentsRef.current[activeMonumentIndexRef.current];
-        if (activeMonument) {
-          viewDirection.subVectors(camera.position, globe.position).normalize();
-          const target = monumentTargetRotation(activeMonument.lat, activeMonument.lng, viewDirection);
-          autoRotationY = THREE.MathUtils.lerp(autoRotationY, target.y, 0.075);
-          dragRotation.x = THREE.MathUtils.lerp(dragRotation.x, target.x, 0.075);
-          dragRotation.y = THREE.MathUtils.lerp(dragRotation.y, 0, 0.1);
-        }
+        // Hold globe still while the camera flies to each monument facade.
+        dragRotation.x = THREE.MathUtils.lerp(dragRotation.x, 0, 0.08);
+        dragRotation.y = THREE.MathUtils.lerp(dragRotation.y, 0, 0.08);
       } else if (isInteractive && !isDragging) {
         autoRotationY += 0.00035;
       } else if (!isInteractive) {
@@ -317,27 +375,164 @@ export default function MapGlobe({
       globe.rotation.y = autoRotationY + dragRotation.y;
       globe.rotation.x = dragRotation.x + flight * 0.065 * motion;
       globe.position.y = THREE.MathUtils.lerp(globe.position.y, THREE.MathUtils.lerp(0, -7, approach), 0.045);
-      const approachDistance = THREE.MathUtils.lerp(15, 6.8, approach);
-      camera.position.z = THREE.MathUtils.lerp(camera.position.z, THREE.MathUtils.lerp(approachDistance, 2.8, flight), 0.045);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, THREE.MathUtils.lerp(0, 0.8, approach), 0.045);
-      camera.lookAt(0, THREE.MathUtils.lerp(0, -1.8, approach), 0);
+
+      const activeIndex = activeMonumentIndexRef.current;
+      monumentEntries.forEach((entry, index) => {
+        const isActive = carouselMode && index === activeIndex;
+        const boost = isActive ? 1.85 + Math.sin(time * 2.5) * 0.25 : 0.55;
+        entry.materials.forEach((mat) => {
+          if (mat.userData.steadyGlow) return;
+          const baseEmissive = (mat.userData.baseEmissive as number | undefined) ?? 0.12;
+          mat.emissiveIntensity = baseEmissive * boost;
+        });
+        const activeScale = (entry.group.userData.activeScale as number | undefined) ?? 1.35;
+        entry.group.scale.setScalar(isActive ? activeScale : 0.88);
+
+        const speed = isActive ? 1 : 0.35;
+        entry.animParts.forEach(({ object, animType }) => {
+          if (animType === 'spinY') object.rotation.y += 0.012 * speed;
+          if (animType === 'spinZ') object.rotation.z += 0.02 * speed;
+          if (animType === 'spinZRev') object.rotation.z -= 0.02 * speed;
+          if (animType === 'rotor') object.rotation.y += 0.45 * speed;
+          if (animType === 'hover') {
+            const baseX = (object.userData.baseX as number | undefined) ?? object.position.x;
+            const baseY = (object.userData.baseY as number | undefined) ?? object.position.y;
+            const baseZ = (object.userData.baseZ as number | undefined) ?? object.position.z;
+            const amp = (object.userData.hoverAmp as number | undefined) ?? 0.01;
+            const orbitR = (object.userData.orbitR as number | undefined) ?? 0.03;
+            const orbitSpeed = ((object.userData.orbitSpeed as number | undefined) ?? 0.5) * speed;
+            const t = time * orbitSpeed;
+            object.position.x = baseX + Math.cos(t) * orbitR;
+            object.position.z = baseZ + Math.sin(t) * orbitR;
+            object.position.y = baseY + Math.sin(time * 2.8) * amp;
+            object.rotation.y = t + Math.PI / 2;
+          }
+          if (animType === 'patrol' || animType === 'vehiclePatrol') {
+            const path = object.userData.path as [number, number][] | undefined;
+            if (path && path.length >= 2) {
+              const patrolSpeed = ((object.userData.speed as number | undefined) ?? 0.12) * speed;
+              const phase = (object.userData.phase as number | undefined) ?? 0;
+              const t = time * patrolSpeed + phase;
+              const segCount = path.length;
+              const segFloat = ((t % segCount) + segCount) % segCount;
+              const segIndex = Math.floor(segFloat);
+              const segT = segFloat - segIndex;
+              const a = path[segIndex];
+              const b = path[(segIndex + 1) % segCount];
+              // Linear along edges only — never cut corners through buildings
+              const u = segT;
+              const dx = b[0] - a[0];
+              const dz = b[1] - a[1];
+              let targetYaw = Math.abs(dx) + Math.abs(dz) > 1e-5 ? Math.atan2(dx, dz) : object.rotation.y;
+
+              // Vehicles: ease into next heading near corners (turn, don't crab)
+              if (animType === 'vehiclePatrol' && object.userData.turnInPlace) {
+                const turnStart = 0.72;
+                if (segT > turnStart) {
+                  const c = path[(segIndex + 1) % segCount];
+                  const d = path[(segIndex + 2) % segCount];
+                  const ndx = d[0] - c[0];
+                  const ndz = d[1] - c[1];
+                  if (Math.abs(ndx) + Math.abs(ndz) > 1e-5) {
+                    const nextYaw = Math.atan2(ndx, ndz);
+                    const turnT = (segT - turnStart) / (1 - turnStart);
+                    let delta = nextYaw - targetYaw;
+                    while (delta > Math.PI) delta -= Math.PI * 2;
+                    while (delta < -Math.PI) delta += Math.PI * 2;
+                    targetYaw += delta * turnT * turnT;
+                  }
+                }
+                let yaw = (object.userData.yaw as number | undefined) ?? targetYaw;
+                let delta = targetYaw - yaw;
+                while (delta > Math.PI) delta -= Math.PI * 2;
+                while (delta < -Math.PI) delta += Math.PI * 2;
+                yaw += delta * Math.min(1, 0.18 * (isActive ? 1.2 : 0.7));
+                object.userData.yaw = yaw;
+                object.rotation.y = yaw;
+              } else {
+                object.rotation.y = targetYaw;
+              }
+
+              const x = a[0] + (b[0] - a[0]) * u;
+              const z = a[1] + (b[1] - a[1]) * u;
+              const baseY = (object.userData.baseY as number | undefined) ?? 0;
+              object.position.x = x;
+              object.position.z = z;
+              object.position.y =
+                baseY +
+                (animType === 'patrol' ? Math.abs(Math.sin(t * Math.PI * 2)) * 0.004 * speed : 0);
+
+              if (animType === 'patrol') {
+                object.children.forEach((child) => {
+                  const leg = child.userData.legSide as string | undefined;
+                  const arm = child.userData.armSide as string | undefined;
+                  if (leg === 'L') child.rotation.x = Math.sin(t * Math.PI * 2) * 0.45;
+                  if (leg === 'R') child.rotation.x = -Math.sin(t * Math.PI * 2) * 0.45;
+                  if (arm === 'L') child.rotation.x = -Math.sin(t * Math.PI * 2) * 0.35;
+                  if (arm === 'R') child.rotation.x = Math.sin(t * Math.PI * 2) * 0.35;
+                });
+              }
+            }
+          }
+          if (animType === 'pulse' && object instanceof THREE.Mesh) {
+            const mat = object.material;
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              const baseEmissive = (mat.userData.baseEmissive as number | undefined) ?? 0.2;
+              mat.emissiveIntensity = baseEmissive * boost * (0.75 + Math.sin(time * 3 + index) * 0.35);
+            }
+          }
+          if (animType === 'beacon' && object instanceof THREE.Mesh) {
+            const mat = object.material;
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              const baseEmissive = (mat.userData.baseEmissive as number | undefined) ?? 0.5;
+              const blink = Math.sin(time * 5) > 0.2 ? 1.3 : 0.25;
+              mat.emissiveIntensity = baseEmissive * boost * blink;
+            }
+          }
+        });
+      });
+
+      if (carouselMode && monumentEntries[activeIndex]) {
+        globe.updateMatrixWorld(true);
+        const group = monumentEntries[activeIndex].group;
+        group.getWorldPosition(monumentWorldPos);
+        // Local +Z is the building front (doors / entrances); +Y is surface normal.
+        frontDir.set(0, 0, 1).transformDirection(group.matrixWorld).normalize();
+        upDir.set(0, 1, 0).transformDirection(group.matrixWorld).normalize();
+        const lookH = (group.userData.lookHeight as number | undefined) ?? LOOK_HEIGHT;
+        const standoff = (group.userData.frontStandoff as number | undefined) ?? FRONT_STANDOFF;
+        const elev = (group.userData.frontElevation as number | undefined) ?? FRONT_ELEVATION;
+        lookFocus.copy(monumentWorldPos).addScaledVector(upDir, lookH);
+        // Front view: stand ahead of the facade, slightly above building mid-height.
+        cameraTargetPos
+          .copy(lookFocus)
+          .addScaledVector(frontDir, standoff)
+          .addScaledVector(upDir, elev);
+        flyByAboveGlobe(cameraTargetPos, ORBIT_LERP);
+        lookAtTarget.lerp(lookFocus, ORBIT_LERP);
+        // Align camera up with the building so it reads upright on screen.
+        cameraUpTarget.lerp(upDir, ORBIT_LERP);
+      } else {
+        const approachDistance = THREE.MathUtils.lerp(15, 6.8, approach);
+        cameraTargetPos.set(
+          0,
+          THREE.MathUtils.lerp(0, 0.8, approach),
+          THREE.MathUtils.lerp(approachDistance, 2.8, flight),
+        );
+        camera.position.lerp(cameraTargetPos, 0.045);
+        defaultLookAt.set(0, THREE.MathUtils.lerp(0, -1.8, approach), 0);
+        lookAtTarget.lerp(defaultLookAt, 0.08);
+        cameraUpTarget.lerp(worldUp, 0.08);
+      }
+      camera.up.copy(cameraUpTarget).normalize();
+      camera.lookAt(lookAtTarget);
+
       stars.rotation.y -= 0.00012;
       stars.rotation.x += 0.000025;
 
       currentLightPosition.lerp(targetLightPosition, 0.08);
       sunLight.position.copy(currentLightPosition);
       sunLight.target.position.copy(globe.position);
-
-      const activeIndex = activeMonumentIndexRef.current;
-      monumentEntries.forEach((entry, index) => {
-        const isActive = carouselMode && index === activeIndex;
-        const pulse = isActive ? 0.15 + Math.sin(time * 2.5) * 0.08 : 0;
-        const base = isActive ? 0.28 : 0.04;
-        entry.materials.forEach((mat) => {
-          mat.emissiveIntensity = base + pulse;
-        });
-        entry.group.scale.setScalar(isActive ? 1.25 : 0.88);
-      });
 
       const rayDirection = new THREE.Vector3().subVectors(globe.position, sunLight.position).normalize();
       raycaster.set(sunLight.position, rayDirection);
