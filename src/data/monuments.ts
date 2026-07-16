@@ -34,8 +34,9 @@ export const MONUMENTS: Monument[] = [
   {
     id: 'defenceDeterrence',
     name: 'Defence & Deterrence',
-    lat: 35.2,
-    lng: 33.4,
+    // Colorado Springs / NORAD — far from HQ (Dubai) so campuses don’t overlap on the globe
+    lat: 38.85,
+    lng: -104.82,
     subtheme: 'Shield Lattice',
     description:
       'Balance carbon vigilance with silicon targeting — hold the lattice steady while threats probe the perimeter.',
@@ -55,7 +56,7 @@ export const MONUMENTS: Monument[] = [
   },
   {
     id: 'educationSkills',
-    name: 'Education & Skill Building',
+    name: 'Education & Skill Development',
     lat: 1.35,
     lng: 103.82,
     subtheme: 'Signal School',

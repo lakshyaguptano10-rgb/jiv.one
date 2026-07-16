@@ -6,6 +6,8 @@ type AstronautHudProps = {
   silicon?: number;
   coins?: number;
   title?: string;
+  /** When true, skip glass blur rim so meters stay sharp over the globe. */
+  interactive?: boolean;
 };
 
 function LeafIcon() {
@@ -76,6 +78,7 @@ export default function AstronautHud({
   silicon = 50,
   coins = 0,
   title,
+  interactive = false,
 }: AstronautHudProps) {
   if (opacity <= 0.01) return null;
 
@@ -84,37 +87,50 @@ export default function AstronautHud({
       {/*
         Inverted glass rim: clear center window, glass only in the border ring.
         Mask punches a hole so the fill/blur never covers the main view.
+        In interactive mode: thin border only — no blur so HUD details stay sharp.
       */}
-      <div
-        className="absolute inset-1.5 sm:inset-3 md:inset-4"
-        style={{
-          borderRadius: '42% / 38%',
-          padding: '8px',
-          background:
-            'linear-gradient(160deg, rgba(255,255,255,0.22) 0%, rgba(200,220,240,0.08) 35%, rgba(255,255,255,0.04) 70%, rgba(255,255,255,0.14) 100%)',
-          boxShadow:
-            '0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 28px rgba(0,0,0,0.25)',
-          WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-          WebkitMaskComposite: 'xor',
-          mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-          maskComposite: 'exclude',
-          backdropFilter: 'blur(10px) saturate(1.15)',
-        }}
-      />
+      {interactive ? (
+        <div
+          className="absolute inset-3 sm:inset-3 md:inset-4"
+          style={{
+            borderRadius: '38% / 34%',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: 'inset 0 0 24px rgba(0,0,0,0.12)',
+            pointerEvents: 'none',
+          }}
+        />
+      ) : (
+        <>
+          <div
+            className="absolute inset-3 sm:inset-3 md:inset-4"
+            style={{
+              borderRadius: '42% / 38%',
+              padding: '8px',
+              background:
+                'linear-gradient(160deg, rgba(255,255,255,0.22) 0%, rgba(200,220,240,0.08) 35%, rgba(255,255,255,0.04) 70%, rgba(255,255,255,0.14) 100%)',
+              boxShadow:
+                '0 0 0 1px rgba(255,255,255,0.12), inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 28px rgba(0,0,0,0.25)',
+              WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+              WebkitMaskComposite: 'xor',
+              mask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+              maskComposite: 'exclude',
+              backdropFilter: 'blur(10px) saturate(1.15)',
+            }}
+          />
+          <div
+            className="absolute inset-5 sm:inset-[22px] md:inset-[26px]"
+            style={{
+              borderRadius: '40% / 36%',
+              border: '1px solid rgba(255,255,255,0.08)',
+              boxShadow: 'inset 0 0 20px rgba(255,255,255,0.03)',
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      )}
 
-      {/* Thin inner edge line for depth */}
-      <div
-        className="absolute inset-3 sm:inset-[22px] md:inset-[26px]"
-        style={{
-          borderRadius: '40% / 36%',
-          border: '1px solid rgba(255,255,255,0.08)',
-          boxShadow: 'inset 0 0 20px rgba(255,255,255,0.03)',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* Meters — top left inside rim (safe-area aware) */}
-      <div className="absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] flex flex-col gap-2 sm:left-11 sm:top-10 sm:gap-2.5">
+      {/* Meters — top left; extra phone inset so chrome isn’t eclipse-tight */}
+      <div className="absolute left-[max(1.25rem,env(safe-area-inset-left)+0.75rem)] top-[max(2.25rem,env(safe-area-inset-top)+1.25rem)] flex flex-col gap-2 sm:left-11 sm:top-10 sm:gap-2.5">
         <MeterBar
           icon={<LeafIcon />}
           value={carbon}
@@ -131,15 +147,15 @@ export default function AstronautHud({
 
       {/* Monument title — top center */}
       {title ? (
-        <div className="absolute inset-x-0 top-[max(0.65rem,env(safe-area-inset-top))] flex justify-center px-16 sm:top-9 sm:px-32">
+        <div className="absolute inset-x-0 top-[max(2.1rem,env(safe-area-inset-top)+1.1rem)] flex justify-center px-20 sm:top-9 sm:px-32">
           <h2 className="truncate text-center text-xs font-medium tracking-wide text-white/88 sm:text-base md:text-lg">
             {title}
           </h2>
         </div>
       ) : null}
 
-      {/* Coins — top right inside rim */}
-      <div className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] flex items-center gap-1.5 text-zinc-200 sm:right-11 sm:top-10">
+      {/* Coins — top right */}
+      <div className="absolute right-[max(1.25rem,env(safe-area-inset-right)+0.75rem)] top-[max(2.25rem,env(safe-area-inset-top)+1.25rem)] flex items-center gap-1.5 text-zinc-200 sm:right-11 sm:top-10">
         <CoinIcon />
         <span className="font-mono text-sm tracking-wider sm:text-lg">
           {coins.toLocaleString()}

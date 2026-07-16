@@ -784,6 +784,7 @@ function buildHeadquarters(_accent: number): THREE.Group {
   group.userData.frontStandoff = 2.2;
   group.userData.frontElevation = 0.55;
   group.userData.activeScale = 1.05;
+  group.userData.calloutHeight = 0.42;
 
   const carbonGlow = emissiveMat(CARBON, 0.45);
   const siliconGlow = emissiveMat(SILICON, 0.55);
@@ -1331,6 +1332,7 @@ export function createMonumentMesh(type: MonumentType, accentColor: number): THR
   const group = builders[type](accentColor);
   dressSite(group, type);
   if (type === 'headquarters') group.scale.setScalar(1.45);
+  if (group.userData.calloutHeight == null) group.userData.calloutHeight = 0.35;
   group.traverse((child) => {
     if (child instanceof THREE.Mesh) {
       child.castShadow = false;

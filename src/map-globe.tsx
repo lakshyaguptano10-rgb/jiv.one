@@ -9,6 +9,12 @@ import {
   type AnimPart,
 } from './monuments/createMonumentMesh';
 
+export type CalloutScreenPos = {
+  x: number;
+  y: number;
+  visible: boolean;
+};
+
 type MapGlobeProps = {
   earthProgress?: number;
   flightProgress?: number;
@@ -17,6 +23,7 @@ type MapGlobeProps = {
   monuments?: Monument[];
   activeMonumentIndex?: number;
   onMonumentChange?: (index: number) => void;
+  onCalloutScreenPos?: (pos: CalloutScreenPos) => void;
 };
 
 type MonumentEntry = {
@@ -35,6 +42,7 @@ export default function MapGlobe({
   monuments = [],
   activeMonumentIndex = 0,
   onMonumentChange,
+  onCalloutScreenPos,
 }: MapGlobeProps) {
   const mapContainer = useRef<HTMLDivElement | null>(null);
   const earthProgressRef = useRef(earthProgress);
@@ -44,10 +52,13 @@ export default function MapGlobe({
   const monumentsRef = useRef(monuments);
   const activeMonumentIndexRef = useRef(activeMonumentIndex);
   const onMonumentChangeRef = useRef(onMonumentChange);
+  const onCalloutScreenPosRef = useRef(onCalloutScreenPos);
+  const lastCalloutRef = useRef<CalloutScreenPos>({ x: 0, y: 0, visible: false });
 
   monumentsRef.current = monuments;
   activeMonumentIndexRef.current = activeMonumentIndex;
   onMonumentChangeRef.current = onMonumentChange;
+  onCalloutScreenPosRef.current = onCalloutScreenPos;
 
   useEffect(() => {
     earthProgressRef.current = earthProgress;
@@ -175,8 +186,25 @@ export default function MapGlobe({
     const frontDir = new THREE.Vector3();
     const upDir = new THREE.Vector3();
     const lookFocus = new THREE.Vector3();
+    const calloutWorld = new THREE.Vector3();
     const cameraUpTarget = new THREE.Vector3(0, 1, 0);
     const worldUp = new THREE.Vector3(0, 1, 0);
+
+    const emitCallout = (x: number, y: number, visible: boolean) => {
+      const cb = onCalloutScreenPosRef.current;
+      if (!cb) return;
+      const prev = lastCalloutRef.current;
+      if (
+        prev.visible === visible &&
+        Math.abs(prev.x - x) < 0.4 &&
+        Math.abs(prev.y - y) < 0.4
+      ) {
+        return;
+      }
+      const next = { x, y, visible };
+      lastCalloutRef.current = next;
+      cb(next);
+    };
     const orbitFrom = new THREE.Vector3();
     const orbitTo = new THREE.Vector3();
     const orbitDir = new THREE.Vector3();
@@ -523,9 +551,30 @@ export default function MapGlobe({
         defaultLookAt.set(0, THREE.MathUtils.lerp(0, -1.8, approach), 0);
         lookAtTarget.lerp(defaultLookAt, 0.08);
         cameraUpTarget.lerp(worldUp, 0.08);
+        emitCallout(0, 0, false);
       }
       camera.up.copy(cameraUpTarget).normalize();
       camera.lookAt(lookAtTarget);
+
+      if (carouselMode && monumentEntries[activeIndex] && mapContainer.current) {
+        const group = monumentEntries[activeIndex].group;
+        group.getWorldPosition(monumentWorldPos);
+        upDir.set(0, 1, 0).transformDirection(group.matrixWorld).normalize();
+        const calloutH = (group.userData.calloutHeight as number | undefined) ?? 0.35;
+        calloutWorld.copy(monumentWorldPos).addScaledVector(upDir, calloutH);
+        calloutWorld.project(camera);
+        const rect = mapContainer.current.getBoundingClientRect();
+        const sx = (calloutWorld.x * 0.5 + 0.5) * rect.width + rect.left;
+        const sy = (-calloutWorld.y * 0.5 + 0.5) * rect.height + rect.top;
+        const visible =
+          calloutWorld.z >= -1 &&
+          calloutWorld.z <= 1 &&
+          sx > rect.left - 40 &&
+          sx < rect.right + 40 &&
+          sy > rect.top - 40 &&
+          sy < rect.bottom + 40;
+        emitCallout(sx, sy, visible);
+      }
 
       stars.rotation.y -= 0.00012;
       stars.rotation.x += 0.000025;
