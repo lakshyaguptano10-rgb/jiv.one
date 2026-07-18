@@ -5,6 +5,8 @@ import JivoneWordmark from './JivoneWordmark';
 import { LINKEDIN_URL } from './LinkedInHoverMark';
 import MapGlobe, { type CalloutScreenPos } from './map-globe';
 import MonumentCarousel from './monument-carousel';
+import ProfileGeneratorOverlay from './profile-generator/ProfileGeneratorOverlay';
+import { useProfileStorage } from './profile-generator/useProfileStorage';
 
 type MouseState = { x: number; y: number };
 
@@ -62,6 +64,8 @@ export default function LandingPage() {
   const [silicon, setSilicon] = useState(SESSION_START.silicon);
   const [enterStatus, setEnterStatus] = useState<string | null>(null);
   const [calloutPos, setCalloutPos] = useState<CalloutScreenPos | null>(null);
+  const [activeSubApp, setActiveSubApp] = useState<'profile-generator' | null>(null);
+  const { userProfile, setUserProfile, loaded: profileLoaded } = useProfileStorage();
   const scrollProgressRef = useRef(0);
   const earthInteractiveLockedRef = useRef(false);
   const exitHoldRef = useRef(0);
@@ -420,6 +424,18 @@ export default function LandingPage() {
         coins={coins}
         title={earthInteractiveLocked ? MONUMENTS[activeMonumentIndex]?.name : undefined}
         interactive={earthInteractiveLocked}
+        hasProfile={Boolean(userProfile)}
+        profileRewardAvailable={profileLoaded && !userProfile?.rewardClaimed}
+        profilePulse={earthInteractiveLocked && profileLoaded && !userProfile}
+        onOpenProfile={() => setActiveSubApp('profile-generator')}
+      />
+
+      <ProfileGeneratorOverlay
+        open={activeSubApp === 'profile-generator'}
+        userProfile={userProfile}
+        onClose={() => setActiveSubApp(null)}
+        onSaveProfile={setUserProfile}
+        onReward={(amount) => setCoins((c) => c + amount)}
       />
 
       <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">

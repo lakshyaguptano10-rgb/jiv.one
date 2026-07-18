@@ -8,6 +8,10 @@ type AstronautHudProps = {
   title?: string;
   /** When true, skip glass blur rim so meters stay sharp over the globe. */
   interactive?: boolean;
+  hasProfile?: boolean;
+  profileRewardAvailable?: boolean;
+  profilePulse?: boolean;
+  onOpenProfile?: () => void;
 };
 
 function LeafIcon() {
@@ -72,6 +76,15 @@ function MeterBar({
   );
 }
 
+function ProfileGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-emerald-300/90">
+      <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function AstronautHud({
   opacity = 0,
   carbon = 50,
@@ -79,11 +92,19 @@ export default function AstronautHud({
   coins = 0,
   title,
   interactive = false,
+  hasProfile = false,
+  profileRewardAvailable = false,
+  profilePulse = false,
+  onOpenProfile,
 }: AstronautHudProps) {
   if (opacity <= 0.01) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[25] overflow-hidden" style={{ opacity }} aria-hidden>
+    <div
+      className={`pointer-events-none fixed inset-0 overflow-hidden ${interactive ? 'z-[35]' : 'z-[25]'}`}
+      style={{ opacity }}
+      aria-hidden
+    >
       {/*
         Inverted glass rim: clear center window, glass only in the border ring.
         Mask punches a hole so the fill/blur never covers the main view.
@@ -161,6 +182,35 @@ export default function AstronautHud({
           {coins.toLocaleString()}
         </span>
       </div>
+
+      {/* Profile generator — bottom left */}
+      {onOpenProfile ? (
+        <div className="absolute bottom-[max(2rem,env(safe-area-inset-bottom)+1rem)] left-[max(1.25rem,env(safe-area-inset-left)+0.75rem)] sm:bottom-10 sm:left-11">
+          <button
+            type="button"
+            data-no-advance
+            onClick={onOpenProfile}
+            className={`pointer-events-auto flex items-center gap-2 rounded-md border border-white/12 bg-black/40 px-3 py-2 backdrop-blur-[2px] transition-all hover:border-emerald-400/35 hover:bg-black/55 ${
+              profilePulse ? 'animate-pulse ring-1 ring-emerald-400/40' : ''
+            }`}
+            aria-label={hasProfile ? 'View profile' : 'Create profile and earn 500 coins'}
+          >
+            <ProfileGlyph />
+            <span className="text-left text-[0.65rem] leading-tight text-white/85 sm:text-xs">
+              {hasProfile ? (
+                'View profile'
+              ) : (
+                <>
+                  Create profile
+                  {profileRewardAvailable ? (
+                    <span className="mt-0.5 block font-mono text-emerald-300/90">earn 500</span>
+                  ) : null}
+                </>
+              )}
+            </span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

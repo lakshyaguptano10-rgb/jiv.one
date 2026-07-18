@@ -914,15 +914,15 @@ function buildDefenceDeterrence(accent: number): THREE.Group {
   wallR.position.set(0.04, 0.052, 0.02);
   group.add(wallR);
 
-  // Lattice accents
-  const lattice = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.14, 0.012), siliconStrip);
-  lattice.position.set(-0.18, 0.12, 0.1);
-  group.add(lattice);
-  const lattice2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.1, 0.012), carbonStrip);
-  lattice2.position.set(-0.18, 0.1, -0.08);
-  group.add(lattice2);
+  // Accent strips
+  const accentStrip = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.14, 0.012), siliconStrip);
+  accentStrip.position.set(-0.18, 0.12, 0.1);
+  group.add(accentStrip);
+  const accentStrip2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.1, 0.012), carbonStrip);
+  accentStrip2.position.set(-0.18, 0.1, -0.08);
+  group.add(accentStrip2);
 
-  // Radar: lattice mast + parabolic dish + feed horn
+  // Radar: mast + parabolic dish + feed horn
   const mastX = 0.14;
   const mastZ = -0.08;
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.32, 8), concrete);

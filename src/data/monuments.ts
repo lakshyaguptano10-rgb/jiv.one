@@ -27,7 +27,7 @@ export const MONUMENTS: Monument[] = [
     lng: 55.27,
     subtheme: 'Carbon–Silicon Nexus',
     description:
-      'The living nexus of carbon craft and silicon signal — the town center where every lattice converges.',
+      'The living nexus of carbon craft and silicon signal — the town center where every path converges.',
     enterCost: 2000,
     accentColor: 0xd8dee6,
   },
@@ -37,9 +37,9 @@ export const MONUMENTS: Monument[] = [
     // Colorado Springs / NORAD — far from HQ (Dubai) so campuses don’t overlap on the globe
     lat: 38.85,
     lng: -104.82,
-    subtheme: 'Shield Lattice',
+    subtheme: 'Shield JIV',
     description:
-      'Balance carbon vigilance with silicon targeting — hold the lattice steady while threats probe the perimeter.',
+      'Balance carbon vigilance with silicon targeting — hold the JIV steady while threats probe the perimeter.',
     enterCost: 2500,
     accentColor: 0xc96a5a,
   },
