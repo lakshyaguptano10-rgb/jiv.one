@@ -6,42 +6,26 @@ import { CoinIcon } from './astronaut-hud';
 type MonumentCarouselProps = {
   monuments: Monument[];
   activeIndex: number;
-  coins: number;
   onIndexChange: (index: number) => void;
-  onEnter: (monument: Monument) => void;
-  statusMessage?: string | null;
   calloutPos?: CalloutScreenPos | null;
+  coins: number;
+  unlocked: string[];
+  /** Shown when the visitor can't afford this site yet. */
+  earnHint: string;
+  onUnlock: (monument: Monument) => void;
 };
 
 const SWIPE_THRESHOLD = 40;
 
-function GreenTriangle() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      className="text-emerald-400"
-      style={{
-        filter:
-          'drop-shadow(0 0 4px rgba(52,211,153,0.85)) drop-shadow(0 0 10px rgba(16,185,129,0.55))',
-      }}
-    >
-      <path d="M4 2.5v11L13.5 8 4 2.5z" fill="currentColor" />
-    </svg>
-  );
-}
-
 export default function MonumentCarousel({
   monuments,
   activeIndex,
-  coins,
   onIndexChange,
-  onEnter,
-  statusMessage,
   calloutPos,
+  coins,
+  unlocked,
+  earnHint,
+  onUnlock,
 }: MonumentCarouselProps) {
   const dragStartX = useRef(0);
   const isDragging = useRef(false);
@@ -74,7 +58,8 @@ export default function MonumentCarousel({
 
   if (!activeMonument) return null;
 
-  const canEnter = coins >= activeMonument.enterCost;
+  const isUnlocked = unlocked.includes(activeMonument.id);
+  const canUnlock = coins >= activeMonument.enterCost;
   const anchored = Boolean(calloutPos?.visible);
   const left = calloutPos?.x ?? window.innerWidth / 2;
   const top = calloutPos?.y ?? window.innerHeight * 0.35;
@@ -88,7 +73,9 @@ export default function MonumentCarousel({
         top,
         transform: 'translate(-50%, calc(-100% - 12px))',
         opacity: anchored ? 1 : 0,
-        transition: 'opacity 180ms ease-out',
+        // Hidden callouts must not catch taps meant for the globe.
+        visibility: anchored ? 'visible' : 'hidden',
+        transition: 'opacity 180ms ease-out, visibility 180ms',
       }}
     >
       <div
@@ -104,29 +91,32 @@ export default function MonumentCarousel({
           {activeMonument.description}
         </p>
 
-        <button
-          type="button"
-          disabled={!canEnter}
-          onClick={() => onEnter(activeMonument)}
-          className={`flex flex-row items-center gap-2 rounded-md bg-black/35 px-2.5 py-1.5 backdrop-blur-[2px] transition-opacity ${
-            canEnter ? 'cursor-pointer' : 'cursor-not-allowed'
-          }`}
-          aria-label={`Enter for ${activeMonument.enterCost.toLocaleString()} coins`}
-        >
-          <GreenTriangle />
-          <span
-            className={`flex items-center gap-1 font-mono text-[0.7rem] tracking-wider ${
-              canEnter ? 'text-zinc-200' : 'text-white/25'
-            }`}
+        <div className="flex items-center justify-center gap-2">
+          <a
+            href="https://jiv.one"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-no-advance
+            className="cursor-pointer whitespace-nowrap rounded-md bg-black/35 px-2.5 py-1.5 font-mono text-[0.7rem] tracking-wider text-zinc-200 backdrop-blur-[2px]"
           >
-            <CoinIcon className={canEnter ? 'text-zinc-300' : 'text-white/25'} />
-            {activeMonument.enterCost.toLocaleString()}
-          </span>
-        </button>
-
-        {statusMessage ? (
-          <p className="font-mono text-[0.65rem] tracking-[0.12em] text-emerald-300/80">{statusMessage}</p>
-        ) : null}
+            Meet the Base →
+          </a>
+          {isUnlocked ? null : (
+            <button
+              type="button"
+              disabled={!canUnlock}
+              onClick={() => onUnlock(activeMonument)}
+              className="flex items-center gap-1 rounded-md bg-black/35 px-2 py-1.5 text-[0.65rem] text-white/60 enabled:cursor-pointer enabled:text-white"
+            >
+              Unlock <CoinIcon className="" /> {activeMonument.enterCost.toLocaleString()}
+            </button>
+          )}
+        </div>
+        {isUnlocked ? (
+          <p className="text-[0.65rem] text-emerald-300">Unlocked · opening soon</p>
+        ) : canUnlock ? null : (
+          <p className="text-[0.65rem] text-white/60">{earnHint}</p>
+        )}
 
         {/* Leader line toward building */}
         <div

@@ -14,7 +14,11 @@ export function loadStoredProfile(): UserProfile | null {
 }
 
 export function saveStoredProfile(profile: UserProfile): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // Storage blocked: the profile lasts for this visit only.
+  }
 }
 
 export function useProfileStorage() {

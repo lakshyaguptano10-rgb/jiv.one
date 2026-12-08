@@ -122,7 +122,7 @@ export type UserProfile = {
   updatedAt: string;
 };
 
-export const PROFILE_REWARD_COINS = 500;
+export const PROFILE_REWARD_COINS = 1000;
 export const STORAGE_KEY = 'jivone.userProfile';
 
 export const TRAIT_OPTIONS = [

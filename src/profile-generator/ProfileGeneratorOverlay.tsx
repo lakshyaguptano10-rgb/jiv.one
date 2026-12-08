@@ -55,7 +55,8 @@ export default function ProfileGeneratorOverlay({
       setJustEarnedReward(false);
     }
     setError(null);
-  }, [open, userProfile]);
+    // Only on open: saving a profile must not clear the reward message.
+  }, [open]);
 
   const handleChange = useCallback((patch: Partial<ProfileFormData>) => {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -127,6 +128,7 @@ export default function ProfileGeneratorOverlay({
   return (
     <div
       data-no-advance
+      data-panel
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -160,7 +162,7 @@ export default function ProfileGeneratorOverlay({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-hidden p-4 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
           {phase === 'loading' && (
             <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-4">
               <div className="h-10 w-10 animate-spin rounded-full border-2 border-emerald-400/30 border-t-emerald-400" />
@@ -232,7 +234,7 @@ export default function ProfileGeneratorOverlay({
                 {justEarnedReward ? (
                   <div className="flex items-center gap-2 rounded-md bg-emerald-500/15 px-3 py-2 ring-1 ring-emerald-400/25">
                     <CoinIcon className="text-emerald-300" />
-                    <span className="font-mono text-sm text-emerald-200">+{PROFILE_REWARD_COINS} coins earned</span>
+                    <span className="font-mono text-sm text-emerald-200">+{PROFILE_REWARD_COINS.toLocaleString()} coins earned</span>
                   </div>
                 ) : null}
                 <div className="mt-auto flex flex-wrap gap-2 pt-2">

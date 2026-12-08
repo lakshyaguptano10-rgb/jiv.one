@@ -5,7 +5,10 @@ import JivoneWordmark from './JivoneWordmark';
 import { LINKEDIN_URL } from './LinkedInHoverMark';
 import MapGlobe, { type CalloutScreenPos } from './map-globe';
 import MonumentCarousel from './monument-carousel';
+import PlayerPanel from './player-panel';
+import { KEYS, SIGNUP_REWARD, loadCoins, loadFlag, loadUnlocked, save } from './player-storage';
 import ProfileGeneratorOverlay from './profile-generator/ProfileGeneratorOverlay';
+import { PROFILE_REWARD_COINS } from './profile-generator/types';
 import { useProfileStorage } from './profile-generator/useProfileStorage';
 
 type MouseState = { x: number; y: number };
@@ -18,7 +21,10 @@ const INTERACTIVE_HOLD = 0.82;
 const AUTO_PILOT_DURATION_S = 15;
 const AUTO_PILOT_RATE = INTERACTIVE_ENTER / AUTO_PILOT_DURATION_S;
 const CLICK_ADVANCE = 0.05;
-const SESSION_START = { coins: 0, carbon: 50, silicon: 50 };
+
+/** Wheel and touch inside an open panel belong to the panel, not the scene. */
+const isInPanel = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('[data-panel]') !== null;
 
 const fullerQuote = [
   "God, to me, it seems, is a verb, not a noun, proper or improper;",
@@ -58,22 +64,17 @@ export default function LandingPage() {
   const [isSmallScreen, setIsSmallScreen] = useState(false);
   const [earthInteractiveLocked, setEarthInteractiveLocked] = useState(false);
   const [activeMonumentIndex, setActiveMonumentIndex] = useState(0);
-  const [exitHoldProgress, setExitHoldProgress] = useState(0);
-  const [coins, setCoins] = useState(SESSION_START.coins);
-  const [carbon, setCarbon] = useState(SESSION_START.carbon);
-  const [silicon, setSilicon] = useState(SESSION_START.silicon);
-  const [enterStatus, setEnterStatus] = useState<string | null>(null);
+  const [coins, setCoins] = useState(loadCoins);
+  const [signedUp, setSignedUp] = useState(() => loadFlag(KEYS.signedUp));
+  const [unlocked, setUnlocked] = useState(loadUnlocked);
   const [calloutPos, setCalloutPos] = useState<CalloutScreenPos | null>(null);
   const [activeSubApp, setActiveSubApp] = useState<'profile-generator' | null>(null);
   const { userProfile, setUserProfile, loaded: profileLoaded } = useProfileStorage();
   const scrollProgressRef = useRef(0);
   const earthInteractiveLockedRef = useRef(false);
-  const exitHoldRef = useRef(0);
-  const exitHoldDecayTimer = useRef<number | null>(null);
   const exitInteractivePhaseRef = useRef<() => void>(() => {});
   const autoPilotActiveRef = useRef(false);
   const autoPilotRafRef = useRef<number | null>(null);
-  const enterStatusTimer = useRef<number | null>(null);
 
   useEffect(() => {
     scrollProgressRef.current = scrollProgress;
@@ -97,13 +98,6 @@ export default function LandingPage() {
   }, []);
 
   useEffect(() => {
-    const clearExitHoldDecay = () => {
-      if (exitHoldDecayTimer.current !== null) {
-        window.clearInterval(exitHoldDecayTimer.current);
-        exitHoldDecayTimer.current = null;
-      }
-    };
-
     const stopAutoPilot = () => {
       autoPilotActiveRef.current = false;
       if (autoPilotRafRef.current !== null) {
@@ -112,56 +106,24 @@ export default function LandingPage() {
       }
     };
 
-    const startExitHoldDecay = () => {
-      clearExitHoldDecay();
-      exitHoldDecayTimer.current = window.setInterval(() => {
-        if (exitHoldRef.current <= 0) return;
-        exitHoldRef.current = Math.max(0, exitHoldRef.current - 0.012);
-        setExitHoldProgress(exitHoldRef.current);
-      }, 40);
-    };
-
     const exitInteractivePhase = () => {
       stopAutoPilot();
       earthInteractiveLockedRef.current = false;
       setEarthInteractiveLocked(false);
-      exitHoldRef.current = 0;
-      setExitHoldProgress(0);
-      clearExitHoldDecay();
       setScrollProgress(0);
       scrollProgressRef.current = 0;
       setQuoteState({ fuller: 0, vinci: 0 });
-      setCoins(SESSION_START.coins);
-      setCarbon(SESSION_START.carbon);
-      setSilicon(SESSION_START.silicon);
-      setEnterStatus(null);
       setCalloutPos(null);
     };
     exitInteractivePhaseRef.current = exitInteractivePhase;
-
-    const addExitHold = (amount: number) => {
-      exitHoldRef.current = Math.min(1, exitHoldRef.current + amount);
-      setExitHoldProgress(exitHoldRef.current);
-      if (exitHoldRef.current >= 1) {
-        exitInteractivePhase();
-        return;
-      }
-      startExitHoldDecay();
-    };
 
     const enterInteractivePhase = () => {
       stopAutoPilot();
       earthInteractiveLockedRef.current = true;
       setEarthInteractiveLocked(true);
       setActiveMonumentIndex(0);
-      exitHoldRef.current = 0;
-      setExitHoldProgress(0);
       setScrollProgress(INTERACTIVE_HOLD);
       scrollProgressRef.current = INTERACTIVE_HOLD;
-      setCoins(SESSION_START.coins);
-      setCarbon(SESSION_START.carbon);
-      setSilicon(SESSION_START.silicon);
-      setEnterStatus(null);
     };
 
     const startAutoPilot = () => {
@@ -233,18 +195,12 @@ export default function LandingPage() {
     };
 
     const handleWheel = (event: WheelEvent) => {
+      if (isInPanel(event.target)) return;
       event.preventDefault();
       if (!scrollUnlocked) return;
 
-      if (earthInteractiveLockedRef.current) {
-        if (event.deltaY > 0) {
-          addExitHold(event.deltaY / 2600);
-        } else {
-          exitHoldRef.current = Math.max(0, exitHoldRef.current - 0.02);
-          setExitHoldProgress(exitHoldRef.current);
-        }
-        return;
-      }
+      // On the globe, scrolling does nothing; the back button is the way out.
+      if (earthInteractiveLockedRef.current) return;
 
       advanceScene(event.deltaY / 4200);
     };
@@ -254,21 +210,12 @@ export default function LandingPage() {
     };
 
     const handleTouchMove = (event: TouchEvent) => {
+      if (isInPanel(event.target)) return;
       event.preventDefault();
       const nextY = event.touches[0]?.clientY;
       if (!scrollUnlocked || nextY === undefined || touchY.current === null) return;
 
-      if (earthInteractiveLockedRef.current) {
-        const pullDown = nextY - touchY.current;
-        if (pullDown > 0) {
-          addExitHold(pullDown / 160);
-        } else {
-          exitHoldRef.current = Math.max(0, exitHoldRef.current - 0.015);
-          setExitHoldProgress(exitHoldRef.current);
-        }
-        touchY.current = nextY;
-        return;
-      }
+      if (earthInteractiveLockedRef.current) return;
 
       advanceScene((touchY.current - nextY) / 2800);
       touchY.current = nextY;
@@ -315,7 +262,6 @@ export default function LandingPage() {
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
       if (scrollStopTimer.current !== null) window.clearTimeout(scrollStopTimer.current);
-      clearExitHoldDecay();
       stopAutoPilot();
     };
   }, [scrollUnlocked]);
@@ -340,19 +286,28 @@ export default function LandingPage() {
 
   const titleInteractive = !earthInteractiveLocked && scrollProgress < 0.12 && logoOpacity > 0.05;
 
-  const handleMonumentEnter = (monument: Monument) => {
-    if (coins < monument.enterCost) return;
-    setCoins((c) => c - monument.enterCost);
-    setEnterStatus('Coming online…');
-    if (enterStatusTimer.current !== null) window.clearTimeout(enterStatusTimer.current);
-    enterStatusTimer.current = window.setTimeout(() => setEnterStatus(null), 2200);
+  useEffect(() => {
+    save(KEYS.coins, coins);
+  }, [coins]);
+
+  const handleSignedUp = () => {
+    if (signedUp) return;
+    setSignedUp(true);
+    save(KEYS.signedUp, true);
+    setCoins((c) => c + SIGNUP_REWARD);
   };
 
-  useEffect(() => {
-    return () => {
-      if (enterStatusTimer.current !== null) window.clearTimeout(enterStatusTimer.current);
-    };
-  }, []);
+  const handleUnlock = (monument: Monument) => {
+    if (coins < monument.enterCost || unlocked.includes(monument.id)) return;
+    const next = [...unlocked, monument.id];
+    setUnlocked(next);
+    save(KEYS.unlocked, next);
+    setCoins((c) => c - monument.enterCost);
+  };
+
+  let earnHint = 'More ways to earn soon';
+  if (!signedUp) earnHint = `Join the waitlist for +${SIGNUP_REWARD.toLocaleString()}`;
+  else if (!userProfile?.rewardClaimed) earnHint = `Create your profile for +${PROFILE_REWARD_COINS.toLocaleString()}`;
 
   // Quotes — short enter, long hold, quick line snaps
   const fullerEnter = clamp((sceneProgress - 0.18) / 0.06);
@@ -419,15 +374,13 @@ export default function LandingPage() {
 
       <AstronautHud
         opacity={hudOpacity}
-        carbon={carbon}
-        silicon={silicon}
         coins={coins}
         title={earthInteractiveLocked ? MONUMENTS[activeMonumentIndex]?.name : undefined}
         interactive={earthInteractiveLocked}
         hasProfile={Boolean(userProfile)}
         profileRewardAvailable={profileLoaded && !userProfile?.rewardClaimed}
         profilePulse={earthInteractiveLocked && profileLoaded && !userProfile}
-        onOpenProfile={() => setActiveSubApp('profile-generator')}
+        onOpenProfile={earthInteractiveLocked ? () => setActiveSubApp('profile-generator') : undefined}
       />
 
       <ProfileGeneratorOverlay
@@ -579,27 +532,29 @@ export default function LandingPage() {
           <MonumentCarousel
             monuments={MONUMENTS}
             activeIndex={activeMonumentIndex}
-            coins={coins}
             onIndexChange={setActiveMonumentIndex}
-            onEnter={handleMonumentEnter}
-            statusMessage={enterStatus}
             calloutPos={calloutPos}
+            coins={coins}
+            unlocked={unlocked}
+            earnHint={earnHint}
+            onUnlock={handleUnlock}
+          />
+          <PlayerPanel
+            signedUp={signedUp}
+            onSignedUp={handleSignedUp}
           />
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pb-[max(2.25rem,env(safe-area-inset-bottom)+0.75rem)] sm:pb-8">
-            <div
-              data-no-advance
-              className="pointer-events-auto group flex cursor-pointer flex-col items-center gap-2 opacity-30 transition-opacity duration-200 hover:opacity-90"
-              onClick={() => exitInteractivePhaseRef.current()}
-            >
-              <p className="text-center text-[0.65rem] tracking-[0.12em] text-white/80 sm:text-[0.72rem]">
-                Swipe to travel · click to exit
+            <div data-no-advance className="pointer-events-auto flex flex-col items-center gap-2">
+              <button
+                type="button"
+                className="min-h-11 cursor-pointer touch-manipulation rounded-full border border-white/40 bg-black/60 px-5 py-2 text-sm text-white transition-colors duration-200 hover:bg-white/20"
+                onClick={() => exitInteractivePhaseRef.current()}
+              >
+                ← Back to intro
+              </button>
+              <p className="text-center text-[0.65rem] tracking-[0.12em] text-white/60 sm:text-[0.72rem]">
+                Swipe to travel
               </p>
-              <div className="h-1 w-28 overflow-hidden rounded-full bg-white/25 group-hover:bg-white/35">
-                <div
-                  className="h-full rounded-full bg-white/80 transition-[width] duration-100 ease-out"
-                  style={{ width: `${exitHoldProgress * 100}%` }}
-                />
-              </div>
             </div>
           </div>
         </>

@@ -22,7 +22,7 @@ export type Monument = {
 export const MONUMENTS: Monument[] = [
   {
     id: 'headquarters',
-    name: 'Jivone Headquarters',
+    name: 'jiv.one HQ',
     lat: 25.2,
     lng: 55.27,
     subtheme: 'Carbon–Silicon Nexus',

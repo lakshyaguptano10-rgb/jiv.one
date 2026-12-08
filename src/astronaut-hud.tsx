@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PROFILE_REWARD_COINS } from './profile-generator/types';
 
 type AstronautHudProps = {
   opacity?: number;
@@ -103,7 +104,6 @@ export default function AstronautHud({
     <div
       className={`pointer-events-none fixed inset-0 overflow-hidden ${interactive ? 'z-[35]' : 'z-[25]'}`}
       style={{ opacity }}
-      aria-hidden
     >
       {/*
         Inverted glass rim: clear center window, glass only in the border ring.
@@ -185,7 +185,7 @@ export default function AstronautHud({
 
       {/* Profile generator — bottom left */}
       {onOpenProfile ? (
-        <div className="absolute bottom-[max(2rem,env(safe-area-inset-bottom)+1rem)] left-[max(1.25rem,env(safe-area-inset-left)+0.75rem)] sm:bottom-10 sm:left-11">
+        <div className="absolute bottom-[calc(max(2.25rem,env(safe-area-inset-bottom)+0.75rem)+5.5rem)] left-[max(1.25rem,env(safe-area-inset-left)+0.75rem)] sm:bottom-10 sm:left-11">
           <button
             type="button"
             data-no-advance
@@ -193,7 +193,7 @@ export default function AstronautHud({
             className={`pointer-events-auto flex items-center gap-2 rounded-md border border-white/12 bg-black/40 px-3 py-2 backdrop-blur-[2px] transition-all hover:border-emerald-400/35 hover:bg-black/55 ${
               profilePulse ? 'animate-pulse ring-1 ring-emerald-400/40' : ''
             }`}
-            aria-label={hasProfile ? 'View profile' : 'Create profile and earn 500 coins'}
+            aria-label={hasProfile ? 'View profile' : 'Create profile and earn coins'}
           >
             <ProfileGlyph />
             <span className="text-left text-[0.65rem] leading-tight text-white/85 sm:text-xs">
@@ -203,7 +203,7 @@ export default function AstronautHud({
                 <>
                   Create profile
                   {profileRewardAvailable ? (
-                    <span className="mt-0.5 block font-mono text-emerald-300/90">earn 500</span>
+                    <span className="mt-0.5 block font-mono text-emerald-300/90">earn {PROFILE_REWARD_COINS.toLocaleString()}</span>
                   ) : null}
                 </>
               )}
